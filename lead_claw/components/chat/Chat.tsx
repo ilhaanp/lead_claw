@@ -1,30 +1,36 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityFeed } from "@/components/chat/ActivityFeed";
+import { CampaignSummary } from "@/components/campaign/CampaignSummary";
+import { PaymentCard } from "@/components/cards/PaymentCard";
+import { LeadsTable } from "@/components/leads/LeadsTable";
+import { Sidebar } from "@/components/layout/Sidebar";
+import { OutreachPreview } from "@/components/outreach/OutreachPreview";
+import { Message, TypingIndicator } from "@/components/ui/Message";
 import { getLeadsForCampaign } from "@/data/leads";
 import type { Lead } from "@/data/leads";
 import {
+  emptyCampaign,
+  campaignNiche,
+  type CampaignProfile,
+} from "@/lib/campaign";
+import {
   ACTIVITY_STEPS,
-  parseIndustry,
-  parseLocation,
+  AGENT_PROMPTS,
+  confirmMessage,
+  isCollectStage,
   STAGE,
   TIMING,
   WELCOME_MESSAGE,
   type Stage,
 } from "@/lib/agentFlow";
-import { ActivityFeed } from "./ActivityFeed";
-import { CampaignSummary } from "./CampaignSummary";
-import { LeadsTable } from "./LeadsTable";
-import { Message, TypingIndicator } from "./Message";
-import { OutreachPreview } from "./OutreachPreview";
-import { PaymentCard } from "./PaymentCard";
-import { Sidebar } from "./Sidebar";
 
 type ChatItem =
   | { id: string; kind: "text"; role: "agent" | "user"; content: string }
   | { id: string; kind: "payment" }
   | { id: string; kind: "leads"; leads: Lead[]; niche: string }
-  | { id: string; kind: "outreach"; lead: Lead }
+  | { id: string; kind: "outreach"; lead: Lead; campaign: CampaignProfile }
   | { id: string; kind: "summary" };
 
 function uid() {
@@ -37,8 +43,7 @@ export function Chat() {
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
 
-  const [customerInput, setCustomerInput] = useState("");
-  const [productInput, setProductInput] = useState("");
+  const [campaign, setCampaign] = useState<CampaignProfile>(emptyCampaign);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [activityMessages, setActivityMessages] = useState<string[]>([]);
   const [paymentProcessing, setPaymentProcessing] = useState(false);
@@ -46,10 +51,6 @@ export function Chat() {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-
-  const location = parseLocation(customerInput);
-  const industry = parseIndustry(customerInput);
-  const niche = industry;
 
   const clearTimeouts = useCallback(() => {
     timeoutsRef.current.forEach(clearTimeout);
@@ -72,7 +73,7 @@ export function Chat() {
 
   useEffect(() => {
     scrollToBottom();
-  }, [items, thinking, activityMessages, scrollToBottom]);
+  }, [items, thinking, activityMessages, campaign, scrollToBottom]);
 
   const addAgentText = useCallback((content: string) => {
     setItems((prev) => [
@@ -105,13 +106,12 @@ export function Chat() {
     setItems([{ id: uid(), kind: "text", role: "agent", content: WELCOME_MESSAGE }]);
     setInput("");
     setThinking(false);
-    setCustomerInput("");
-    setProductInput("");
+    setCampaign(emptyCampaign());
     setLeads([]);
     setActivityMessages([]);
     setPaymentProcessing(false);
     setEmailsSent(0);
-    schedule(() => setStage(STAGE.COLLECT_CUSTOMER), 300);
+    schedule(() => setStage(STAGE.COLLECT_INDUSTRY), 300);
   }, [clearTimeouts, schedule]);
 
   useEffect(() => {
@@ -119,32 +119,43 @@ export function Chat() {
     return () => clearTimeouts();
   }, [startWelcome, clearTimeouts]);
 
-  const runActivityFeed = useCallback(() => {
-    setStage(STAGE.ACTIVITY_FEED);
-    setActivityMessages([]);
-    let step = 0;
+  const runActivityFeed = useCallback(
+    (profile: CampaignProfile) => {
+      setStage(STAGE.ACTIVITY_FEED);
+      setActivityMessages([]);
 
-    const nextStep = () => {
-      if (step >= ACTIVITY_STEPS.length) {
-        setStage(STAGE.PAYMENT);
-        setItems((prev) => [...prev, { id: uid(), kind: "payment" }]);
-        return;
-      }
+      const steps: string[] = [
+        `🔍 Indexing ${profile.industry} businesses in ${profile.location}...`,
+        `📊 Auditing Instagram, Facebook, and Google cadence for ${profile.role} contacts...`,
+        `🧠 Ranking by social media marketing need — matching prospects to your agency pitch...`,
+        ACTIVITY_STEPS[3],
+      ];
 
-      withThinking(() => {
-        const message = ACTIVITY_STEPS[step];
-        setActivityMessages((prev) => [...prev, message]);
-        step += 1;
-        schedule(nextStep, TIMING.activityDelayMs);
-      }, TIMING.thinkingMs);
-    };
+      let step = 0;
 
-    nextStep();
-  }, [schedule, withThinking]);
+      const nextStep = () => {
+        if (step >= steps.length) {
+          setStage(STAGE.PAYMENT);
+          setItems((prev) => [...prev, { id: uid(), kind: "payment" }]);
+          return;
+        }
+
+        withThinking(() => {
+          const message = steps[step];
+          setActivityMessages((prev) => [...prev, message]);
+          step += 1;
+          schedule(nextStep, TIMING.activityDelayMs);
+        }, TIMING.thinkingMs);
+      };
+
+      nextStep();
+    },
+    [schedule, withThinking]
+  );
 
   const showLeads = useCallback(
     (count: number) => {
-      const campaignLeads = getLeadsForCampaign(location, count);
+      const campaignLeads = getLeadsForCampaign(campaign.location, count);
       setLeads(campaignLeads);
       setStage(STAGE.LEADS);
       setItems((prev) => [
@@ -153,40 +164,53 @@ export function Chat() {
           id: uid(),
           kind: "leads",
           leads: campaignLeads,
-          niche,
+          niche: campaign.industry,
         },
       ]);
     },
-    [location, niche]
+    [campaign.location, campaign.industry]
   );
 
   const handleSubmit = () => {
     const value = input.trim();
-    if (!value || thinking) return;
-
-    if (stage !== STAGE.COLLECT_CUSTOMER && stage !== STAGE.COLLECT_PRODUCT) {
-      return;
-    }
+    if (!value || thinking || !isCollectStage(stage)) return;
 
     addUserText(value);
     setInput("");
 
-    if (stage === STAGE.COLLECT_CUSTOMER) {
-      setCustomerInput(value);
+    if (stage === STAGE.COLLECT_INDUSTRY) {
+      setCampaign((prev) => ({ ...prev, industry: value }));
       withThinking(() => {
-        addAgentText(`Got it — ${value}. What are you selling?`);
-        setStage(STAGE.COLLECT_PRODUCT);
+        addAgentText(confirmMessage("industry", value));
+        setStage(STAGE.COLLECT_ROLE);
       });
       return;
     }
 
-    if (stage === STAGE.COLLECT_PRODUCT) {
-      setProductInput(value);
+    if (stage === STAGE.COLLECT_ROLE) {
+      setCampaign((prev) => ({ ...prev, role: value }));
       withThinking(() => {
-        addAgentText(
-          "Perfect. I'll set up email outreach. Let me find your leads now."
-        );
-        schedule(runActivityFeed, 400);
+        addAgentText(confirmMessage("role", value));
+        setStage(STAGE.COLLECT_LOCATION);
+      });
+      return;
+    }
+
+    if (stage === STAGE.COLLECT_LOCATION) {
+      setCampaign((prev) => ({ ...prev, location: value }));
+      withThinking(() => {
+        addAgentText(confirmMessage("location", value));
+        setStage(STAGE.COLLECT_AGENCY_PITCH);
+      });
+      return;
+    }
+
+    if (stage === STAGE.COLLECT_AGENCY_PITCH) {
+      const profile: CampaignProfile = { ...campaign, agencyPitch: value };
+      setCampaign(profile);
+      withThinking(() => {
+        addAgentText(confirmMessage("agencyPitch", value));
+        schedule(() => runActivityFeed(profile), 500);
       });
     }
   };
@@ -194,7 +218,7 @@ export function Chat() {
   const handleContinueFree = () => {
     withThinking(() => {
       addAgentText(
-        "Deploying free-tier enrichment — surfacing top 10 scored accounts."
+        "Free tier unlocked — surfacing 10 local businesses with the highest social marketing gap scores."
       );
       schedule(() => showLeads(10), 300);
     });
@@ -205,7 +229,9 @@ export function Chat() {
     addAgentText("Processing payment...");
     schedule(() => {
       setPaymentProcessing(false);
-      addAgentText("✅ Payment confirmed. Unlocking all 47 leads...");
+      addAgentText(
+        "✅ Payment confirmed. Unlocking 47 local prospects ranked by social presence gaps..."
+      );
       schedule(() => showLeads(47), 400);
     }, TIMING.paymentProcessingMs);
   };
@@ -216,55 +242,50 @@ export function Chat() {
     setStage(STAGE.OUTREACH);
     setItems((prev) => [
       ...prev,
-      { id: uid(), kind: "outreach", lead: topLead },
+      { id: uid(), kind: "outreach", lead: topLead, campaign },
     ]);
   };
 
   const handleLaunchCampaign = () => {
     setStage(STAGE.SENDING);
-    addAgentText("📤 Sending personalized emails...");
+    addAgentText("📤 Dispatching personalized agency outreach to high-SMM-need leads...");
     schedule(() => {
-      addAgentText(`✅ Campaign launched.
-12 emails sent. I'll notify you when responses come in.
+      addAgentText(`✅ Outreach campaign live.
+12 emails sent to local businesses flagged for weak social presence. I'll notify you when owners reply.
 
-Average response time: 2-4 hours.`);
+Typical response window: 2–4 hours.`);
       setEmailsSent(12);
       setItems((prev) => [...prev, { id: uid(), kind: "summary" }]);
       setStage(STAGE.DONE);
     }, TIMING.sendingMs);
   };
 
-  const inputEnabled =
-    stage === STAGE.COLLECT_CUSTOMER || stage === STAGE.COLLECT_PRODUCT;
+  const inputEnabled = isCollectStage(stage);
 
-  const placeholder =
-    stage === STAGE.COLLECT_CUSTOMER
-      ? "Industry, role, and location..."
-      : stage === STAGE.COLLECT_PRODUCT
-        ? "Describe what you're selling..."
-        : "Autonomous workflow in progress...";
+  const placeholder = isCollectStage(stage)
+    ? AGENT_PROMPTS[stage as keyof typeof AGENT_PROMPTS].placeholder
+    : "Prospecting run in progress...";
 
   const sidebarLeads =
     leads.length > 0
       ? leads.length
       : stage === STAGE.ACTIVITY_FEED
         ? 847
-        : stage === STAGE.DONE || stage === STAGE.SENDING
-          ? leads.length || 12
-          : 0;
+        : 0;
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[#0a0a0a]">
       <Sidebar
         stage={stage}
-        leadsFound={sidebarLeads || (stage === STAGE.DONE ? 47 : 0)}
+        campaign={campaign}
+        leadsFound={sidebarLeads || (stage === STAGE.DONE ? leads.length : 0)}
         emailsSent={emailsSent}
         onNewCampaign={startWelcome}
       />
 
       <section className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-2 border-b border-white/[0.08] px-4 py-3 md:hidden">
-          <span className="text-lg">🦞</span>
+          <span className="text-lg">🦀</span>
           <span className="font-display text-lg font-bold text-[#f97316]">
             LeadClaw
           </span>
@@ -306,8 +327,7 @@ Average response time: 2-4 hours.`);
                   <OutreachPreview
                     key={item.id}
                     lead={item.lead}
-                    industry={industry}
-                    product={productInput}
+                    campaign={item.campaign}
                     onApprove={handleLaunchCampaign}
                   />
                 );

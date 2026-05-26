@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LeadClaw
 
-## Getting Started
+Demo app for **ad & social agencies** prospecting **local businesses** that likely need social media marketing. Fully client-side — no external APIs required.
 
-First, run the development server:
+## Run
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Project structure
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+app/                    # Next.js App Router
+  page.tsx              # Entry → Chat
+  layout.tsx
+  globals.css
+components/
+  chat/                 # Conversation orchestrator + activity feed
+  layout/               # Sidebar
+  campaign/             # Prospecting config + summary
+  leads/                # Scored prospects table
+  outreach/             # Editable email preview
+  cards/                # Payment unlock card
+  ui/                   # Message bubbles, typing indicator
+data/
+  leads.ts              # Hardcoded local business prospects
+lib/
+  agentFlow.ts          # Stage machine + copy
+  campaign.ts           # CampaignProfile type + helpers
+  email/
+    template.ts         # Outreach template + {{token}} personalization
+```
 
-## Learn More
+## Email template
 
-To learn more about Next.js, take a look at the following resources:
+Default copy lives in `lib/email/template.ts`. Tokens: `{{firstName}}`, `{{businessName}}`, `{{location}}`, `{{industry}}`, `{{socialGap}}`, `{{agencyPitch}}`, `{{agencyName}}`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+In the demo flow, use **Edit email** on the outreach preview to change subject/body, **Reset tokens** to re-personalize for the current lead, or **Restore default template** to reset the master template.

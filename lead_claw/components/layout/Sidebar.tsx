@@ -1,9 +1,12 @@
 "use client";
 
-import type { Stage } from "@/lib/agentFlow";
+import { CampaignMemory } from "@/components/campaign/CampaignMemory";
+import type { CampaignProfile } from "@/lib/campaign";
+import { STAGE, type Stage } from "@/lib/agentFlow";
 
 type SidebarProps = {
   stage: Stage;
+  campaign: CampaignProfile;
   leadsFound: number;
   emailsSent: number;
   onNewCampaign: () => void;
@@ -11,21 +14,23 @@ type SidebarProps = {
 
 function statusLabel(stage: Stage): string {
   switch (stage) {
-    case "WELCOME":
-    case "COLLECT_CUSTOMER":
-    case "COLLECT_PRODUCT":
-      return "Configuring ICP";
-    case "ACTIVITY_FEED":
-      return "Scanning directories";
-    case "PAYMENT":
+    case STAGE.WELCOME:
+    case STAGE.COLLECT_INDUSTRY:
+    case STAGE.COLLECT_ROLE:
+    case STAGE.COLLECT_LOCATION:
+    case STAGE.COLLECT_AGENCY_PITCH:
+      return "Configuring prospecting";
+    case STAGE.ACTIVITY_FEED:
+      return "Scanning social signals";
+    case STAGE.PAYMENT:
       return "Awaiting enrichment unlock";
-    case "LEADS":
-      return "Leads scored & staged";
-    case "OUTREACH":
-      return "Drafting outreach";
-    case "SENDING":
+    case STAGE.LEADS:
+      return "Prospects scored & staged";
+    case STAGE.OUTREACH:
+      return "Reviewing outreach";
+    case STAGE.SENDING:
       return "Dispatching emails";
-    case "DONE":
+    case STAGE.DONE:
       return "Campaign live";
     default:
       return "Standby";
@@ -34,11 +39,12 @@ function statusLabel(stage: Stage): string {
 
 export function Sidebar({
   stage,
+  campaign,
   leadsFound,
   emailsSent,
   onNewCampaign,
 }: SidebarProps) {
-  const isLive = stage === "DONE";
+  const isLive = stage === STAGE.DONE;
 
   return (
     <aside className="flex h-full w-[280px] shrink-0 flex-col border-r border-white/[0.08] bg-[#0a0a0a] p-5">
@@ -52,12 +58,14 @@ export function Sidebar({
           </h1>
         </div>
         <p className="mt-1 text-xs font-medium uppercase tracking-widest text-zinc-500">
-          Autonomous Outbound
+          Agency · Local SMM Prospects
         </p>
       </div>
 
-      <div className="mt-8 space-y-4">
-        <StatRow label="Leads Found" value={leadsFound.toString()} />
+      <CampaignMemory campaign={campaign} />
+
+      <div className="mt-6 space-y-4">
+        <StatRow label="Prospects Found" value={leadsFound.toString()} />
         <StatRow label="Emails Sent" value={emailsSent.toString()} />
         <StatRow label="Open Rate" value="22%" accent />
       </div>

@@ -22,8 +22,9 @@ function ScoreBadge({ score }: { score: number }) {
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${styles}`}
+      title="Likelihood this local business needs social media marketing help"
     >
-      {score} · {level}
+      {score} · {level} need
     </span>
   );
 }
@@ -37,14 +38,17 @@ export function LeadsTable({
   return (
     <div className="flex w-full justify-start animate-message-in">
       <div className="w-full max-w-4xl rounded-2xl border border-white/[0.08] bg-[#111111] p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.06)] md:p-5">
+        <p className="mb-3 text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
+          Local prospects · social gap signals
+        </p>
         <div className="overflow-x-auto rounded-xl border border-white/[0.06]">
           <table className="w-full min-w-[640px] text-left text-xs md:text-sm">
             <thead>
               <tr className="border-b border-white/[0.08] bg-white/[0.03] text-zinc-400">
                 <th className="px-3 py-2.5 font-medium">Business Name</th>
                 <th className="px-3 py-2.5 font-medium">Location</th>
-                <th className="px-3 py-2.5 font-medium">Score</th>
-                <th className="px-3 py-2.5 font-medium">Reason</th>
+                <th className="px-3 py-2.5 font-medium">SMM Need</th>
+                <th className="px-3 py-2.5 font-medium">Social gap</th>
                 <th className="px-3 py-2.5 font-medium">Status</th>
               </tr>
             </thead>
@@ -75,13 +79,13 @@ export function LeadsTable({
         </div>
 
         <p className="mt-4 text-sm leading-relaxed text-zinc-300">
-          I found {leads.length} leads. High conversion rate for{" "}
+          Identified {leads.length} local{" "}
           <span className="text-[#f97316]">{niche}</span> businesses with weak
-          social presence.
+          or inconsistent social presence — strong fit for agency outreach.
           <br />
           <br />
-          Ready to launch outreach? I&apos;ll personalize each email based on
-          what you&apos;re selling.
+          Preview and edit your outreach email before sending to high-need
+          prospects.
         </p>
 
         <div className="mt-4 flex flex-wrap gap-2">
@@ -90,14 +94,14 @@ export function LeadsTable({
             onClick={onPreviewOutreach}
             className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-medium text-zinc-200 transition-all duration-200 ease-out hover:bg-white/5"
           >
-            Preview Outreach
+            Preview Agency Outreach
           </button>
           <button
             type="button"
             onClick={onLaunchCampaign}
             className="rounded-xl bg-[#f97316] px-4 py-2.5 text-sm font-semibold text-[#0a0a0a] transition-all duration-200 ease-out hover:brightness-110"
           >
-            Launch Campaign
+            Launch Outreach
           </button>
         </div>
       </div>

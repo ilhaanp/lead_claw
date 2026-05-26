@@ -19,9 +19,9 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "LeadClaw — Autonomous Outbound",
+  title: "LeadClaw — Local SMM Prospecting for Agencies",
   description:
-    "AI outbound agent for local businesses. Find leads, score them, and launch personalized cold email campaigns.",
+    "Find local businesses that need social media marketing. Score social gaps and launch personalized outreach for ad and social agencies.",
 };
 
 export default function RootLayout({
